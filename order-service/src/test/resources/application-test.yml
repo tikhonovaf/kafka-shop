@@ -1,0 +1,35 @@
+spring:
+  # Позволяет переопределять бины (полезно для @MockBean)
+  main:
+    allow-bean-definition-overriding: true
+
+  # Настройки БД для тестов
+  jpa:
+    hibernate:
+      ddl-auto: validate # Проверяем, что сущности соответствуют миграциям Flyway
+    show-sql: false      # Не забиваем лог в тестах
+    properties:
+      hibernate:
+        format_sql: true
+
+  # Flyway должен быть включен, чтобы создать схему в тест-контейнере
+  flyway:
+    enabled: true
+    clean-on-validation-error: true
+
+  # Настройки Kafka для тестов
+  kafka:
+    # Bootstrap-servers НЕ ПИШЕМ (его подставит Testcontainers)
+    producer:
+      acks: all
+      retries: 1
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+# Настройки логирования для удобной отладки тестов
+logging:
+  level:
+    root: INFO
+    com.example.order: DEBUG
+    org.testcontainers: INFO
+    org.hibernate.SQL: DEBUG
