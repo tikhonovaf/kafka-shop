@@ -2,8 +2,7 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
-  - job_name: 'spring-apps'
+  - job_name: 'order-service-local'
     metrics_path: '/actuator/prometheus'
     static_configs:
-      - targets: ['order-service:8080', 'payment-service:8081']
-      # Внутри Docker-сети используем имена сервисов, а не localhost
+      - targets: ['host.docker.internal:8080'] # Стучимся в IDEA
