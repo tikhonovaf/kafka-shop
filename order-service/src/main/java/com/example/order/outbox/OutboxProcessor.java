@@ -1,25 +1,50 @@
 package com.example.order.outbox;
 
 import com.example.order.repository.OutboxRepository;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
-import lombok.RequiredArgsConstructor;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
+
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class OutboxProcessor {
 
     private final OutboxRepository outboxRepository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
-    private final MeterRegistry registry;
 
-    @Scheduled(fixedDelay = 1000) // Запуск каждую секунду
-    @Transactional // Важно: удаление из БД должно быть в транзакции
+    private final Counter outboxSentCounter;
+    private final Counter outboxFailedCounter;
+
+    public OutboxProcessor(OutboxRepository outboxRepository,
+                           KafkaTemplate<String, Object> kafkaTemplate,
+                           Optional<MeterRegistry> meterRegistryOpt) {
+
+        this.outboxRepository = outboxRepository;
+        this.kafkaTemplate = kafkaTemplate;
+
+        // Если Observability отключена (например, в тестах) — используем SimpleMeterRegistry
+        MeterRegistry registry = meterRegistryOpt.orElseGet(SimpleMeterRegistry::new);
+
+        this.outboxSentCounter = Counter.builder("outbox.sent.total")
+                .description("Количество успешно отправленных outbox-событий")
+                .tag("service", "order-service")
+                .register(registry);
+
+        this.outboxFailedCounter = Counter.builder("outbox.failed.total")
+                .description("Количество ошибок при отправке outbox-событий")
+                .tag("service", "order-service")
+                .register(registry);
+    }
+
+    @Scheduled(fixedDelay = 1000)
+    @Transactional
     public void processOutbox() {
         var events = outboxRepository.findAll();
 
@@ -31,22 +56,19 @@ public class OutboxProcessor {
 
         events.forEach(event -> {
             try {
-                // 1. Отправляем в Kafka
-                // Используем ID события как ключ для сохранения порядка в партициях Kafka
                 kafkaTemplate.send(event.getTopic(), event.getId().toString(), event.getPayload())
                         .whenComplete((result, ex) -> {
                             if (ex == null) {
-                                // 2. Если отправка успешна, удаляем из БД
                                 outboxRepository.delete(event);
-
-                                // 3. Обновляем метрику
-                                registry.counter("outbox.sent.total").increment();
+                                outboxSentCounter.increment();
                             } else {
                                 log.error("Ошибка при публикации в Kafka: {}", ex.getMessage());
+                                outboxFailedCounter.increment();
                             }
                         });
             } catch (Exception e) {
                 log.error("Критическая ошибка при обработке Outbox: {}", e.getMessage());
+                outboxFailedCounter.increment();
             }
         });
     }

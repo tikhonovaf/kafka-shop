@@ -16,14 +16,14 @@ public class PaymentResultListener {
 
     @KafkaListener(topics = "payment-results", groupId = "order-service-group")
     public void handlePaymentResult(PaymentProcessedEvent event) {
-        log.info("Получен результат оплаты для заказа: {}", event.getOrderId());
+        log.info("Получен результат оплаты для заказа: {}", event.orderId());
 
-        orderRepository.findById(event.getOrderId()).ifPresent(order -> {
-            if (event.isSuccess()) {
+        orderRepository.findById(event.orderId()).ifPresent(order -> {
+            if (event.success()) {
                 order.setStatus("PAID");
             } else {
                 order.setStatus("FAILED");
-                log.warn("Оплата не прошла: {}", event.getReason());
+                log.warn("Оплата не прошла: {}", event.reason());
             }
             orderRepository.save(order);
         });

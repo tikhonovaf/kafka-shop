@@ -13,6 +13,8 @@ import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Optional;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -42,7 +44,7 @@ class OrderServiceTest {
                 outboxRepository,
                 orderMapper,
                 objectMapper,
-                meterRegistry
+                Optional.of(new SimpleMeterRegistry())
         );
     }
 

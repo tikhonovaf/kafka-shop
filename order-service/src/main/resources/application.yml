@@ -23,7 +23,7 @@ spring:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serialization.JsonSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
   flyway:
     enabled: true
@@ -37,3 +37,10 @@ management:
 logging:
   pattern:
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html      # По этому адресу будет доступен UI
+    operations-sorter: method   # Сортировка методов (GET, POST и т.д.)
+  api-docs:
+    path: /v3/api-docs          # Путь к JSON-спецификации
+  packages-to-scan: com.example.order.controller # Укажите пакет с вашими контроллерами

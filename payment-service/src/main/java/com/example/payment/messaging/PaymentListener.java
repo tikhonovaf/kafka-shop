@@ -20,14 +20,14 @@ public class PaymentListener {
     @KafkaListener(topics = "orders-placed")
     public void processPayment(OrderPlacedEvent event) {
         // Логика обработки
-        boolean isSuccess = event.getAmount().doubleValue() < 10000;
+        boolean isSuccess = event.amount().doubleValue() < 10000;
 
         PaymentProcessedEvent result = new PaymentProcessedEvent(
-                event.getOrderId(),
+                event.orderId(),
                 isSuccess,
                 isSuccess ? "Success" : "Insufficient funds"
         );
 
-        kafkaTemplate.send("payment-results", result.getOrderId().toString(), result);
+        kafkaTemplate.send("payment-results", result.orderId().toString(), result);
     }
 }

@@ -10,11 +10,14 @@ import com.example.order.repository.OrderRepository;
 import com.example.order.repository.OutboxRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Counter;
@@ -37,25 +40,28 @@ public class OrderService {
                         OutboxRepository outboxRepository,
                         OrderMapper orderMapper,
                         ObjectMapper objectMapper,
-                        MeterRegistry meterRegistry) {
+                        Optional<MeterRegistry> meterRegistryOpt) {
+
         this.orderRepository = orderRepository;
         this.outboxRepository = outboxRepository;
         this.orderMapper = orderMapper;
         this.objectMapper = objectMapper;
 
-        // Инициализация счетчиков через Micrometer
+        MeterRegistry registry = meterRegistryOpt.orElseGet(SimpleMeterRegistry::new);
+
         this.orderCreatedCounter = Counter.builder("orders_created_total")
                 .description("Общее количество созданных заказов")
                 .tag("service", "order-service")
                 .tag("status", "success")
-                .register(meterRegistry);
+                .register(registry);
 
         this.orderFailedCounter = Counter.builder("orders_created_total")
                 .description("Общее количество ошибок при создании заказов")
                 .tag("service", "order-service")
                 .tag("status", "error")
-                .register(meterRegistry);
+                .register(registry);
     }
+
 
     @Transactional(readOnly = true)
     public OrderResponse getOrderById(UUID id) {
