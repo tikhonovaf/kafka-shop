@@ -16,11 +16,11 @@ public interface OrderMapper {
     // Поле id генерируем вручную или в сервисе, если его нет в запросе
     @Mapping(target = "id", expression = "java(java.util.UUID.randomUUID())")
     @Mapping(target = "status", constant = "NEW")
-//    @Mapping(target = "totalAmount", source = "amount")
+//    @Mapping(target = "amount", source = "amount")
     Order toEntity(OrderRequest request);
 
     // Превращаем сущность БД в ответ API
     @Mapping(target = "orderId", source = "id")
-//    @Mapping(target = "amount", source = "totalAmount")
+//    @Mapping(target = "amount", source = "amount")
     OrderResponse toResponse(Order entity);
 }

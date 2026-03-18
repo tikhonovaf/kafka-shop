@@ -25,7 +25,7 @@ public class Order {
     private UUID customerId;
 
     @Column(name = "total_amount", nullable = false)
-    private BigDecimal totalAmount;
+    private BigDecimal amount;
 
     @Column(nullable = false)
     private String status;

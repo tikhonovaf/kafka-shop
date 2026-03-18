@@ -30,23 +30,32 @@ services:
       timeout: 5s
       retries: 5
 
-  order-service:
-    build: ./order-service
-    depends_on:
-      postgres: { condition: service_healthy }
-      kafka: { condition: service_healthy }
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
     ports:
-      - "8080:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/orders_db
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      - "9090:9090"
+    volumes:
+    - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
 
-  payment-service:
-    build: ./payment-service
-    depends_on:
-      kafka: { condition: service_healthy }
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
     environment:
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      # Автоматическая настройка источника данных
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+
+  # Не забудьте добавить zookeeper, если ваша версия Kafka его требует
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
 
 # Секция объявления именованных томов
 volumes:

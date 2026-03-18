@@ -20,7 +20,7 @@ public class PaymentListener {
     @KafkaListener(topics = "orders-placed")
     public void processPayment(OrderPlacedEvent event) {
         // Логика обработки
-        boolean isSuccess = event.getTotalAmount().doubleValue() < 10000;
+        boolean isSuccess = event.getAmount().doubleValue() < 10000;
 
         PaymentProcessedEvent result = new PaymentProcessedEvent(
                 event.getOrderId(),

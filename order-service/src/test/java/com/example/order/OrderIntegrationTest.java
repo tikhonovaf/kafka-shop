@@ -20,7 +20,7 @@ class OrderIntegrationTest extends AbstractIntegrationTest {
         // Given
         Order order = Order.builder()
                 .customerId(UUID.randomUUID())   // <-- ПРОВЕРЬТЕ ЭТО ИМЯ
-                .totalAmount(new BigDecimal("100.50")) // <-- И ЭТО
+                .amount(new BigDecimal("100.50")) // <-- И ЭТО
                 .status("NEW")
                 .build();
 

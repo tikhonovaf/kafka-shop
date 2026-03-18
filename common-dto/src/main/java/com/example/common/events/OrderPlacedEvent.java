@@ -12,5 +12,5 @@ import java.util.UUID;
 public class OrderPlacedEvent {
     private UUID orderId;
     private UUID customerId;
-    private BigDecimal totalAmount;
+    private BigDecimal amount;
 }

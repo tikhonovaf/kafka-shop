@@ -16,16 +16,46 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Counter;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
+//@RequiredArgsConstructor
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final OutboxRepository outboxRepository;
     private final OrderMapper orderMapper;
     private final ObjectMapper objectMapper; // Для сериализации события в JSON
+
+    // Метрики
+    private final Counter orderCreatedCounter;
+    private final Counter orderFailedCounter;
+
+    public OrderService(OrderRepository orderRepository,
+                        OutboxRepository outboxRepository,
+                        OrderMapper orderMapper,
+                        ObjectMapper objectMapper,
+                        MeterRegistry meterRegistry) {
+        this.orderRepository = orderRepository;
+        this.outboxRepository = outboxRepository;
+        this.orderMapper = orderMapper;
+        this.objectMapper = objectMapper;
+
+        // Инициализация счетчиков через Micrometer
+        this.orderCreatedCounter = Counter.builder("orders_created_total")
+                .description("Общее количество созданных заказов")
+                .tag("service", "order-service")
+                .tag("status", "success")
+                .register(meterRegistry);
+
+        this.orderFailedCounter = Counter.builder("orders_created_total")
+                .description("Общее количество ошибок при создании заказов")
+                .tag("service", "order-service")
+                .tag("status", "error")
+                .register(meterRegistry);
+    }
 
     @Transactional(readOnly = true)
     public OrderResponse getOrderById(UUID id) {
@@ -36,31 +66,42 @@ public class OrderService {
 
     @Transactional
     public OrderResponse createOrder(OrderRequest request) {
-        // 1. Маппим и сохраняем заказ
-        Order order = orderMapper.toEntity(request);
-        Order savedOrder = orderRepository.save(order);
+        log.info("Начало процесса создания заказа для клиента: {}", request.getCustomerId());
 
-        // 2. Создаем событие для Kafka в ту же транзакцию (Outbox)
-        saveOutboxEvent(savedOrder);
+        try {
+            // 1. Маппинг DTO -> Order
+            Order order = orderMapper.toEntity(request);
 
-        log.info("Order created and outbox event registered: {}", savedOrder.getId());
-        return orderMapper.toResponse(savedOrder);
+            // 2. Сохранение заказа (ID сгенерируется автоматически через @GeneratedValue)
+            Order savedOrder = orderRepository.save(order);
+
+            // 3. Создание записи в Outbox для Kafka
+            saveOutboxEvent(savedOrder);
+
+            // 4. Инкремент метрики успеха
+            orderCreatedCounter.increment();
+
+            log.info("Заказ успешно создан с ID: {}", savedOrder.getId());
+            return orderMapper.toResponse(savedOrder);
+
+        } catch (Exception e) {
+            // 5. Инкремент метрики ошибки
+            orderFailedCounter.increment();
+            log.error("Критическая ошибка при создании заказа: {}", e.getMessage());
+            // Пробрасываем как Runtime, чтобы транзакция откатилась,
+            // но нам не нужно было писать throws в заголовке метода
+            throw new RuntimeException("Mapping or Database error", e);        }
     }
 
-    private void saveOutboxEvent(Order order) {
-        try {
-            // Превращаем данные заказа в JSON строку для хранения в БД
-            String payload = objectMapper.writeValueAsString(order);
+    private void saveOutboxEvent(Order order) throws JsonProcessingException {
+        String payload = objectMapper.writeValueAsString(order);
 
-            OutboxEvent event = OutboxEvent.builder()
-                    .topic("orders-placed")
-                    .payload(payload)
-                    .build();
+        OutboxEvent event = OutboxEvent.builder()
+                .topic("orders-placed")
+                .payload(payload)
+                .build();
 
-            outboxRepository.save(event);
-        } catch (JsonProcessingException e) {
-            log.error("Failed to serialize order event", e);
-            throw new RuntimeException("Event serialization failed");
-        }
+        outboxRepository.save(event);
+        log.debug("Событие Outbox сохранено для заказа: {}", order.getId());
     }
 }
